@@ -90,10 +90,18 @@ class VariantAttributesField extends Field implements PreviewableFieldInterface
 			'multipleFieldsExist' => ! FieldHelper::isFirstVariantAttributesField($this, $element),
 			'variantMaker' => $offersVariantMaker ? 'enabled' : 'disabled',
 			'csvImport' => $enableCsvImport ? 'enabled' : 'disabled',
-			// Skip revisions, which can't be edited, and products with no tool to point to
-			'showManageNote' => $element instanceof Variant && ! $element->getIsRevision() && ($offersVariantMaker || $enableCsvImport),
+			// Skip read-only views, such as revisions, and products with no tool to point to
+			'showManageNote' => $element instanceof Variant && ! $this->static && ($offersVariantMaker || $enableCsvImport),
 			'elementType' => $element instanceof ElementInterface ? $element::lowerDisplayName() : Variant::lowerDisplayName(),
 		]);
+	}
+
+	/**
+	 * Keep the chip script, since this field has no inputs to disable.
+	 */
+	public function getStaticHtml(mixed $value, ElementInterface $element): string
+	{
+		return $this->getInputHtml($value, $element);
 	}
 
 	/**
