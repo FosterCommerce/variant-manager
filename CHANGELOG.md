@@ -1,5 +1,12 @@
 # Release Notes for Variant Manager
 
+## 4.4.1 - 2026-12-01
+
+### Fixed
+
+- Fixed Variant Attributes chips not opening for users who can't edit the field.
+- Fixed the Variant Maker and CSV import note showing to users who can't edit the Variant Attributes field.
+
 ## 4.4.0 - 2026-11-06
 
 ### Added
