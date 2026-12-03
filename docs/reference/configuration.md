@@ -247,6 +247,7 @@ When `productFieldMap` or `variantFieldMap` maps a column to a custom field, the
 | Date | Any date string PHP can parse (`2026-03-15`, `2026-03-15 14:30`). Exported in ATOM format. |
 | Lightswitch | `1`, `true`, `yes`, or `on` for on, and any other value for off. An empty cell sets the field's default. |
 | Money | Decimal value (`15.00`), parsed in the field's currency. Thousands separators fail the import. |
+| Table | JSON array of rows keyed by column ID (`[{"col1":1,"col2":1},{"col1":10,"col2":0.9}]`). Import also accepts column handles in place of IDs. |
 | Entries | Comma-separated `sectionHandle:slug` (`articles:summer-launch,faqs:returns`). |
 | Assets | Comma-separated `volumeHandle:path/to/file.jpg`. Numeric asset IDs are also accepted. |
 | Other relation fields | Comma-separated slugs. |

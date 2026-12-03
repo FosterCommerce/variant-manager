@@ -1,5 +1,11 @@
 # Release Notes for Variant Manager
 
+## Unreleased
+
+### Fixed
+
+- Fixed Table fields exporting as `Array` instead of their rows.
+
 ## 4.4.1 - 2026-12-01
 
 ### Fixed

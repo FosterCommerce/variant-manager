@@ -5,6 +5,7 @@ namespace fostercommerce\variantmanager\services;
 use Craft;
 use craft\base\Component;
 use craft\base\Element;
+use craft\base\ElementInterface;
 use craft\base\FieldInterface;
 use craft\commerce\collections\UpdateInventoryLevelCollection;
 use craft\commerce\elements\Product;
@@ -26,10 +27,12 @@ use craft\fields\Date as DateField;
 use craft\fields\Entries;
 use craft\fields\Lightswitch;
 use craft\fields\Money as MoneyField;
+use craft\fields\Table as TableField;
 use craft\helpers\App;
 use craft\helpers\DateTimeHelper;
 use craft\helpers\Db;
 use craft\helpers\ElementHelper;
+use craft\helpers\Json;
 use craft\helpers\Typecast;
 use craft\models\FieldLayout;
 use craft\models\Section;
@@ -1019,7 +1022,7 @@ class Csv extends Component
 	/**
 	 * Normalize a value to a better format for CSV.
 	 */
-	private function normalizeValue(mixed $value): mixed
+	private function normalizeValue(mixed $value, ElementInterface $element, string $fieldHandle): mixed
 	{
 		if ($value instanceof EntryQuery) {
 			$value = collect($value->all())
@@ -1044,6 +1047,11 @@ class Csv extends Component
 			$value = $value->format(DateTimeInterface::ATOM);
 		} elseif (is_bool($value)) {
 			$value = $value ? '1' : '0';
+		} elseif (is_array($value)) {
+			$field = $element->getFieldLayout()?->getFieldByHandle($fieldHandle);
+
+			// Serialize Table cells, since raw colors and dates fail to import back
+			$value = Json::encode($field instanceof TableField ? $field->serializeValue($value, $element) : $value);
 		}
 
 		return $value;
@@ -1066,7 +1074,7 @@ class Csv extends Component
 				continue;
 			}
 
-			$row[] = $this->normalizeValue($variant->{$fieldHandle});
+			$row[] = $this->normalizeValue($variant->{$fieldHandle}, $variant, $fieldHandle);
 		}
 
 		// Map variant values per site
@@ -1078,7 +1086,7 @@ class Csv extends Component
 			// Leave the site's cells empty where the product isn't propagated, because no variant exists there to read
 			if ($siteVariant instanceof Variant) {
 				foreach ($siteMapping as $key => $value) {
-					$siteMapping[$key] = $this->normalizeValue($siteVariant->{$key});
+					$siteMapping[$key] = $this->normalizeValue($siteVariant->{$key}, $siteVariant, $key);
 				}
 			}
 
@@ -1449,8 +1457,7 @@ class Csv extends Component
 			} elseif ($fieldHandle === 'status') {
 				$row[] = $product->enabled ? 'enabled' : 'disabled';
 			} else {
-				$value = $product->getFieldValue($fieldHandle);
-				$value = $this->normalizeValue($value);
+				$value = $this->normalizeValue($product->getFieldValue($fieldHandle), $product, $fieldHandle);
 
 				$row[] = $value;
 			}
