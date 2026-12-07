@@ -308,7 +308,7 @@ class Csv extends Component
 			new Expression('LOWER([[commerce_purchasables.sku]])'),
 			array_map(mb_strtolower(...), $items),
 		])->status(null)->all())
-			->groupBy(fn ($variant) => $variant->getOwner()->id)
+			->groupBy(static fn (Variant $variant): int => (int) $variant->getOwnerId())
 			->map(static fn ($variants) => $variants->map(static fn ($variant) => $variant->sku)->all());
 	}
 
