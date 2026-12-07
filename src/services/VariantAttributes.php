@@ -3,9 +3,11 @@
 namespace fostercommerce\variantmanager\services;
 
 use Craft;
+use craft\commerce\db\Table as CommerceTable;
 use craft\commerce\elements\db\VariantQuery;
 use craft\commerce\elements\Variant;
 use craft\db\Query;
+use craft\db\Table as CraftTable;
 use fostercommerce\variantmanager\db\Table;
 use fostercommerce\variantmanager\elements\VariantAttribute;
 use fostercommerce\variantmanager\elements\VariantManagerVariant;
@@ -262,21 +264,12 @@ class VariantAttributes extends Component
 	 */
 	public function variantQueryForOption(VariantAttribute $option): ?VariantQuery
 	{
-		$attribute = $option->getParentAttribute();
-
-		if (! $attribute instanceof VariantAttribute) {
-			return null;
-		}
-
-		$fields = $this->getVariantAttributesFields();
-
-		if ($fields === []) {
-			return null;
-		}
-
 		$params = [];
-		// Ignore letter case, because the registry keys records by their lowercased name
-		$condition = VariantAttributesField::pairConditionIgnoringCase($fields, $attribute->name, $option->name, $params);
+		$condition = $this->optionPairCondition($option, $params);
+
+		if ($condition === null) {
+			return null;
+		}
 
 		// Read every site, because a product type can be enabled only on another store's site
 		return VariantManagerVariant::find()
@@ -300,7 +293,7 @@ class VariantAttributes extends Component
 
 				return $attribute instanceof VariantAttribute && $this->needsVariantScan($attribute, $option)
 					? count($this->scanVariantIdsForOption($attribute, $option))
-					: (int) ($this->variantQueryForOption($option)?->count() ?? 0);
+					: (int) ($this->variantSiteRowsForOption($option)?->count('DISTINCT [[elements_sites.elementId]]') ?? 0);
 			},
 			null,
 			new TagDependency([
@@ -329,7 +322,7 @@ class VariantAttributes extends Component
 			return $this->scanVariantIdsForOption($attribute, $option, true) !== [];
 		}
 
-		return $this->variantQueryForOption($option)?->exists() ?? false;
+		return $this->variantSiteRowsForOption($option)?->exists() ?? false;
 	}
 
 	public function isAttributeInUse(VariantAttribute $attribute): bool
@@ -571,6 +564,66 @@ class VariantAttributes extends Component
 	public static function pairKey(string $name, string $value): string
 	{
 		return VariantAttribute::normalizeName($name) . "\0" . VariantAttribute::normalizeName($value);
+	}
+
+	/**
+	 * Match the option's pair in variant content.
+	 *
+	 * @param array<string, mixed> $params
+	 */
+	private function optionPairCondition(VariantAttribute $option, array &$params): ?string
+	{
+		$attribute = $option->getParentAttribute();
+
+		if (! $attribute instanceof VariantAttribute) {
+			return null;
+		}
+
+		$fields = $this->getVariantAttributesFields();
+
+		if ($fields === []) {
+			return null;
+		}
+
+		// Ignore letter case, because the registry keys records by their lowercased name
+		return VariantAttributesField::pairConditionIgnoringCase($fields, $attribute->name, $option->name, $params);
+	}
+
+	/**
+	 * Get a query for the variant site rows storing the option's pair.
+	 *
+	 * @return Query<int|string, mixed>|null
+	 */
+	private function variantSiteRowsForOption(VariantAttribute $option): ?Query
+	{
+		$params = [];
+		$condition = $this->optionPairCondition($option, $params);
+
+		if ($condition === null) {
+			return null;
+		}
+
+		// Count site rows directly, because the variant query took hours on a 200k-variant store
+		return (new Query())
+			->from([
+				'elements_sites' => CraftTable::ELEMENTS_SITES,
+			])
+			->innerJoin([
+				'elements' => CraftTable::ELEMENTS,
+			], '[[elements.id]] = [[elements_sites.elementId]]')
+			->innerJoin([
+				'commerce_variants' => CommerceTable::VARIANTS,
+			], '[[commerce_variants.id]] = [[elements.id]]')
+			->innerJoin([
+				'elements_owners' => CraftTable::ELEMENTS_OWNERS,
+			], '[[elements_owners.elementId]] = [[elements.id]] AND [[elements_owners.ownerId]] = [[commerce_variants.primaryOwnerId]]')
+			->where([
+				'elements.archived' => false,
+				'elements.dateDeleted' => null,
+				'elements.draftId' => null,
+				'elements.revisionId' => null,
+			])
+			->andWhere($condition, $params);
 	}
 
 	/**

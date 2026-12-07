@@ -1,10 +1,11 @@
 # Release Notes for Variant Manager
 
-## Unreleased
+## 4.4.2 - 2026-12-07
 
 ### Fixed
 
 - Fixed Table fields exporting as `Array` instead of their rows.
+- Fixed a slow database query for an attribute option's “Used by” count and delete check on stores with many variants.
 
 ## 4.4.1 - 2026-12-01
 
